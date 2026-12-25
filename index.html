@@ -77,6 +77,14 @@
   .toast { background:#162033; color:#fff; padding:12px 18px; border-radius:12px; font-size:.9rem; box-shadow:var(--shadow); max-width:90%; }
   .toast.err { background:var(--occ); }
   .toast.ok { background:var(--free); }
+  .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px; }
+  .dev { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line); }
+  .dev:last-child { border-bottom:none; }
+  .dev small { display:block; color:var(--muted); margin-top:3px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; background:var(--muted); }
+  .dot.on { background:var(--free); } .dot.off { background:var(--occ); }
+  .sm { width:auto; margin:0; padding:8px 12px; font-size:.85rem; }
+  h3 { margin:0 0 6px; font-size:1rem; }
   .hidden { display:none !important; }
   @media (prefers-reduced-motion: reduce) { .spinner { animation:none; } .bar i { transition:none; } }
 </style>
@@ -132,6 +140,7 @@
       <div class="seg">
         <button type="button" id="tabSpaces" class="on">Spaces</button>
         <button type="button" id="tabHistory">My history</button>
+        <button type="button" id="tabAdmin" class="hidden">Admin</button>
       </div>
       <button type="button" id="logout" class="outline">Log out</button>
     </div>
@@ -142,6 +151,9 @@
     </div>
     <div id="historyPane" class="hidden">
       <div class="card" id="historyList"></div>
+    </div>
+    <div id="adminPane" class="hidden">
+      <div id="adminBody"></div>
     </div>
   </section>
 </main>
@@ -174,9 +186,11 @@ const BAYS = ["bay1", "bay2"];
 const LABEL = { bay1: "Space 1", bay2: "Space 2" };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const nowSec = () => Math.floor(Date.now() / 1000);
+// Only this account sees the Admin tab. The database rules enforce it too.
+const ADMIN_UID = "ctWT7pjX6oeDH1bu7Jtk70mVLeU2";
 
 let mode = "login", tab = "spaces";
-let bayData = {}, bookings = {}, durs = { bay1: 60, bay2: 60 }, armed = {};
+let bayData = {}, bookings = {}, allBookings = {}, durs = { bay1: 60, bay2: 60 }, armed = {};
 let unsubs = [], resendLock = 0;
 
 // ---------- helpers ----------
@@ -288,7 +302,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------- routing ----------
-function stopListening() { unsubs.forEach(u => u()); unsubs = []; bayData = {}; bookings = {}; armed = {}; }
+function stopListening() { unsubs.forEach(u => u()); unsubs = []; bayData = {}; bookings = {}; allBookings = {}; armed = {}; }
 
 function route(user) {
   stopListening();
@@ -300,9 +314,14 @@ function route(user) {
     return;
   }
   show("appView");
+  const admin = user.uid === ADMIN_UID;
+  $("tabAdmin").classList.toggle("hidden", !admin);
+  if (!admin && tab === "admin") tab = "spaces";
   const onErr = () => toast("Could not load data. Check your connection or permissions.", "err");
   BAYS.forEach(id => unsubs.push(onValue(ref(db, "bays/" + id), s => { bayData[id] = s.val() || {}; render(); }, onErr)));
   unsubs.push(onValue(ref(db, "history/" + user.uid), s => { bookings = s.val() || {}; render(); }, onErr));
+  if (admin) unsubs.push(onValue(ref(db, "history"), s => { allBookings = s.val() || {}; render(); }, onErr));
+  setTab(tab);
 }
 onAuthStateChanged(auth, route);
 
@@ -311,12 +330,15 @@ function setTab(t) {
   tab = t;
   $("tabSpaces").classList.toggle("on", t === "spaces");
   $("tabHistory").classList.toggle("on", t === "history");
+  $("tabAdmin").classList.toggle("on", t === "admin");
   $("spacesPane").classList.toggle("hidden", t !== "spaces");
   $("historyPane").classList.toggle("hidden", t !== "history");
+  $("adminPane").classList.toggle("hidden", t !== "admin");
   render();
 }
 $("tabSpaces").onclick = () => setTab("spaces");
 $("tabHistory").onclick = () => setTab("history");
+$("tabAdmin").onclick = () => setTab("admin");
 
 // ---------- booking ----------
 const myActive = () => BAYS.find(id => {
@@ -341,7 +363,8 @@ async function book(id) {
       return cur;
     });
     if (!res.committed) return toast("Sorry, that space was just taken", "err");
-    await set(hRef, { bay: id, start, until, minutes: mins, status: "active" });
+    await set(hRef, { bay: id, start, until, minutes: mins, status: "active",
+                      name: auth.currentUser.displayName || "", email: auth.currentUser.email || "" });
     toast(LABEL[id] + " booked for " + mins + " minutes", "ok");
   } catch (e) { toast(cleanErr(e), "err"); }
 }
@@ -367,11 +390,36 @@ async function cancelBooking(id) {
   catch (e) { toast(cleanErr(e), "err"); }
 }
 
+async function adminFree(id) {
+  if (auth.currentUser.uid !== ADMIN_UID) return;
+  const key = "admin-" + id;
+  if (!armed[key] || armed[key] < Date.now()) {       // first tap: ask to confirm
+    armed[key] = Date.now() + 4000;
+    render();
+    return;
+  }
+  armed[key] = 0;
+  const b = bayData[id], updates = {};
+  updates[`bays/${id}/bookedUntil`] = 0;
+  updates[`bays/${id}/bookedAt`] = 0;
+  updates[`bays/${id}/bookedBy`] = "";
+  updates[`bays/${id}/bookingId`] = "";
+  updates[`bays/${id}/status`] = "free";
+  if (b.bookingId && b.bookedBy) {
+    updates[`history/${b.bookedBy}/${b.bookingId}/status`] = "cancelled";
+    updates[`history/${b.bookedBy}/${b.bookingId}/cancelledBy`] = "admin";
+    updates[`history/${b.bookedBy}/${b.bookingId}/ended`] = nowSec();
+  }
+  try { await update(ref(db), updates); toast(LABEL[id] + " freed", "ok"); }
+  catch (e) { toast(cleanErr(e), "err"); }
+}
+
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
   if (!el || el.disabled) return;
   if (el.dataset.act === "book") book(el.dataset.id);
   if (el.dataset.act === "cancel") cancelBooking(el.dataset.id);
+  if (el.dataset.act === "adminFree") adminFree(el.dataset.id);
 });
 document.addEventListener("change", e => {
   const s = e.target.closest("select[data-dur]");
@@ -452,22 +500,81 @@ function renderHistory() {
   }
   $("historyList").innerHTML = rows.map(h => {
     const st = h.status === "active" && h.until < now ? "completed" : h.status;
+    const label = h.cancelledBy === "admin" ? "cancelled by admin" : st;
     const d = new Date(h.start * 1000);
     const when = d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) + ", " +
                  d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     return `<div class="hist"><div><b>${esc(LABEL[h.bay] || h.bay)}</b><small>${esc(when)} · ${esc(h.minutes)} min</small></div>
-            <span class="tag t-${esc(st)}">${esc(st)}</span></div>`;
+            <span class="tag t-${esc(st)}">${esc(label)}</span></div>`;
   }).join("");
+}
+
+function renderAdmin() {
+  if (auth.currentUser.uid !== ADMIN_UID) return;
+  const now = nowSec();
+  const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const dayStart = Math.floor(midnight.getTime() / 1000);
+  const rows = [];
+  Object.entries(allBookings).forEach(([uid, list]) =>
+    Object.entries(list || {}).forEach(([k, h]) => rows.push({ uid, k, ...h })));
+  rows.sort((a, b) => b.start - a.start);
+
+  const who = h => esc(h.name || h.email || ("User " + h.uid.slice(0, 6)));
+  const stat = (n, label) => `<div class="chip"><b>${n}</b><small>${label}</small></div>`;
+  const stats = `<div class="stats">
+    ${stat(rows.length, "Total bookings")}
+    ${stat(rows.filter(r => r.start >= dayStart).length, "Today")}
+    ${stat(rows.filter(r => r.status === "active" && r.until > now).length, "Active now")}
+    ${stat(rows.filter(r => r.status === "cancelled").length, "Cancelled")}</div>`;
+
+  const spaces = BAYS.map(id => {
+    const b = bayData[id] || {};
+    const online = !!b.updatedAt && now - b.updatedAt <= 45;
+    const age = b.updatedAt ? now - b.updatedAt : null;
+    const seen = age === null ? "never" : age < 60 ? age + "s ago" : Math.floor(age / 60) + " min ago";
+    const holding = b.bookedUntil > now && b.status !== "free";
+    const cur = rows.find(r => r.uid === b.bookedBy && r.k === b.bookingId);
+    const ends = holding ? new Date(b.bookedUntil * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    const confirming = armed["admin-" + id] && armed["admin-" + id] > Date.now();
+    return `<div class="dev"><div>
+      <b>${LABEL[id]}</b> · ${esc(b.status || "unknown")}
+      <small><span class="dot ${online ? "on" : "off"}"></span>Device ${online ? "online" : "offline"} (seen ${seen}) · ${esc(b.sensorState || "-")}, ${esc(b.distance ?? "-")} cm</small>
+      ${holding ? `<small>Booked by ${cur ? who(cur) : "a driver"} until ${ends}</small>` : ""}
+      ${b.overstay ? `<small style="color:var(--occ);font-weight:600">Car is still parked after its booking ended</small>` : ""}
+    </div>
+    ${holding ? `<button type="button" class="danger sm" data-act="adminFree" data-id="${id}">${confirming ? "Tap again to confirm" : "Free this space"}</button>` : ""}</div>`;
+  }).join("");
+
+  const list = rows.slice(0, 100).map(h => {
+    const st = h.status === "active" && h.until < now ? "completed" : h.status;
+    const label = h.cancelledBy === "admin" ? "cancelled by admin" : st;
+    const d = new Date(h.start * 1000);
+    const when = d.toLocaleDateString([], { day: "numeric", month: "short" }) + ", " +
+                 d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return `<div class="hist"><div><b>${who(h)}</b><small>${esc(LABEL[h.bay] || h.bay)} · ${esc(when)} · ${esc(h.minutes)} min</small></div>
+            <span class="tag t-${esc(st)}">${esc(label)}</span></div>`;
+  }).join("") || `<div class="empty">No bookings yet.</div>`;
+
+  $("adminBody").innerHTML = stats +
+    `<div class="card"><h3>Parking spaces</h3>${spaces}</div>` +
+    `<div class="card"><h3>All bookings</h3>${list}</div>`;
 }
 
 function render() {
   if (!auth.currentUser || $("appView").classList.contains("hidden")) return;
-  if (tab === "spaces") renderSpaces(); else renderHistory();
+  if (tab === "spaces") renderSpaces();
+  else if (tab === "history") renderHistory();
+  else renderAdmin();
 }
 
 // Update only the countdown numbers each second, so buttons and dropdowns are never disturbed
 function tick() {
-  if (tab !== "spaces") return;
+  if (tab !== "spaces") {
+    let exp = false;
+    for (const id in armed) if (armed[id] && armed[id] < Date.now()) { armed[id] = 0; exp = true; }
+    if (exp) render();
+    return;
+  }
   const now = nowSec();
   let redo = false;
   document.querySelectorAll(".t-left").forEach(el => {
@@ -482,8 +589,10 @@ function tick() {
   if (redo) render();
 }
 setInterval(tick, 1000);
+setInterval(() => { if (tab === "admin") render(); }, 5000);   // keep device status fresh
 
 setMode("login");
 </script>
 </body>
 </html>
+
