@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Parking</title>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --text:#1c2430; --muted:#6b7683; --line:#dde2e8;
+          --free:#1e9e5a; --booked:#e0a100; --occ:#d93a3a; --accent:#2563eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12161c; --card:#1b212a; --text:#e8ecf1; --muted:#97a2af; --line:#2b3440; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 16px; }
+  h1 { font-size:1.2rem; margin:0; }
+  main { max-width:560px; margin:0 auto; padding:0 16px 40px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  input, select, button { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line);
+                          background:var(--card); color:var(--text); width:100%; margin-top:8px; }
+  button { background:var(--accent); color:#fff; border:none; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); width:auto; margin:0; padding:8px 12px; }
+  button.danger { background:var(--occ); }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .bay-head { display:flex; justify-content:space-between; align-items:center; }
+  .badge { padding:4px 10px; border-radius:99px; color:#fff; font-size:.85rem; text-transform:capitalize; }
+  .free { background:var(--free); } .booked { background:var(--booked); } .occupied { background:var(--occ); }
+  .muted { color:var(--muted); font-size:.9rem; margin-top:6px; }
+  .warn { color:var(--occ); font-weight:600; margin-top:6px; }
+  #err { color:var(--occ); margin-top:8px; font-size:.9rem; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Smart Parking</h1>
+  <button id="logout" class="ghost hidden">Log out</button>
+</header>
+<main>
+  <section id="authBox" class="card">
+    <strong>Log in or sign up</strong>
+    <input id="email" type="email" placeholder="Email" autocomplete="email">
+    <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+    <div class="row">
+      <button id="loginBtn">Log in</button>
+      <button id="signupBtn" class="ghost" style="width:100%;margin-top:8px">Sign up</button>
+    </div>
+    <div id="err"></div>
+  </section>
+
+  <section id="app" class="hidden">
+    <div id="bays"></div>
+  </section>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
+         createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, onValue, runTransaction, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCzY1z1mwBgpgEVHwCf13dA22u0zO2ishI",
+  authDomain: "smart-parking-system-99643.firebaseapp.com",
+  // Copy the exact URL from Firebase > Realtime Database
+  databaseURL: "https://smart-parking-system-99643-default-rtdb.firebaseio.com",
+  projectId: "smart-parking-system-99643",
+  storageBucket: "smart-parking-system-99643.firebasestorage.app",
+  messagingSenderId: "786750210871",
+  appId: "1:786750210871:web:758871e9855a32819b10b2"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+const $ = id => document.getElementById(id);
+const BAY_IDS = ["bay1", "bay2"];
+const LABELS = { bay1: "Space 1", bay2: "Space 2" };
+let bayData = {};
+let unsubscribers = [];
+
+// ---------- auth ----------
+const showErr = e => { $("err").textContent = e.message.replace("Firebase: ", ""); };
+$("loginBtn").onclick = () => signInWithEmailAndPassword(auth, $("email").value, $("password").value).catch(showErr);
+$("signupBtn").onclick = () => createUserWithEmailAndPassword(auth, $("email").value, $("password").value).catch(showErr);
+$("logout").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, user => {
+  const loggedIn = !!user;
+  $("authBox").classList.toggle("hidden", loggedIn);
+  $("app").classList.toggle("hidden", !loggedIn);
+  $("logout").classList.toggle("hidden", !loggedIn);
+  unsubscribers.forEach(u => u());
+  unsubscribers = [];
+  if (loggedIn) {
+    BAY_IDS.forEach(id => {
+      unsubscribers.push(onValue(ref(db, "bays/" + id), snap => {
+        bayData[id] = snap.val() || {};
+        render();
+      }));
+    });
+  }
+});
+
+// ---------- booking ----------
+async function book(id) {
+  const mins = parseInt($("dur-" + id).value, 10);
+  const uid = auth.currentUser.uid;
+  const until = Math.floor(Date.now() / 1000) + mins * 60;
+  try {
+    const res = await runTransaction(ref(db, "bays/" + id), cur => {
+      if (cur === null) return cur;               // first pass, server value comes next
+      if (cur.status !== "free") return;          // abort: someone got it first
+      cur.status = "booked";
+      cur.bookedBy = uid;
+      cur.bookedUntil = until;
+      return cur;
+    });
+    if (!res.committed) alert("Sorry, that space was just taken.");
+  } catch (e) { alert(e.message); }
+}
+
+function cancel(id) {
+  update(ref(db, "bays/" + id), { bookedUntil: 0, bookedBy: "", status: "free" });
+}
+window.book = book;
+window.cancel = cancel;
+
+// ---------- display ----------
+function fmt(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return m + "m " + String(s).padStart(2, "0") + "s";
+}
+
+function render() {
+  if (!auth.currentUser) return;
+  const uid = auth.currentUser.uid;
+  const now = Math.floor(Date.now() / 1000);
+  $("bays").innerHTML = BAY_IDS.map(id => {
+    const b = bayData[id];
+    if (!b || !b.status) return `<div class="card"><strong>${LABELS[id]}</strong><div class="muted">Waiting for the device...</div></div>`;
+    const mine = b.bookedBy === uid;
+    const left = (b.bookedUntil || 0) - now;
+    let body = `<div class="muted">Sensor: ${b.sensorState || "-"} (${b.distance ?? "-"} cm)</div>`;
+    if (b.overstay) body += `<div class="warn">Booking time has ended and the car is still here.</div>`;
+    if (b.status === "booked" && left > 0)
+      body += `<div class="muted">${mine ? "Your booking" : "Reserved"}: ${fmt(left)} left</div>`;
+    if (b.status === "free")
+      body += `<select id="dur-${id}"><option value="15">15 minutes</option><option value="30">30 minutes</option>
+               <option value="60" selected>1 hour</option><option value="120">2 hours</option></select>
+               <button onclick="book('${id}')">Book this space</button>`;
+    if (mine && b.bookedUntil > 0 && b.status !== "free")
+      body += `<button class="danger" onclick="cancel('${id}')">Cancel my booking</button>`;
+    return `<div class="card"><div class="bay-head"><strong>${LABELS[id]}</strong>
+            <span class="badge ${b.status}">${b.status}</span></div>${body}</div>`;
+  }).join("");
+}
+// countdown ticks, but skip while a dropdown is open so it doesn't reset
+setInterval(() => { if (document.activeElement.tagName !== "SELECT") render(); }, 1000);
+</script>
+</body>
+</html>
