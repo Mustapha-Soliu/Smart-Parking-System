@@ -3,62 +3,157 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#4f46e5">
+<meta name="description" content="Check live parking availability and book a space.">
 <title>Smart Parking</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🅿️</text></svg>">
 <style>
-  :root { --bg:#f4f6f8; --card:#fff; --text:#1c2430; --muted:#6b7683; --line:#dde2e8;
-          --free:#1e9e5a; --booked:#e0a100; --occ:#d93a3a; --accent:#2563eb; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#12161c; --card:#1b212a; --text:#e8ecf1; --muted:#97a2af; --line:#2b3440; }
+  :root {
+    --bg:#f1f4f9; --card:#ffffff; --text:#162033; --muted:#6a778b; --line:#e2e8f0;
+    --brand:#4f46e5; --brand2:#7c3aed; --free:#16a34a; --booked:#d97706; --occ:#dc2626;
+    --shadow:0 4px 20px rgba(22,32,51,.07);
   }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
-  header { display:flex; justify-content:space-between; align-items:center; padding:14px 16px; }
-  h1 { font-size:1.2rem; margin:0; }
-  main { max-width:560px; margin:0 auto; padding:0 16px 40px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
-  input, select, button { font:inherit; padding:10px 12px; border-radius:8px; border:1px solid var(--line);
-                          background:var(--card); color:var(--text); width:100%; margin-top:8px; }
-  button { background:var(--accent); color:#fff; border:none; cursor:pointer; }
-  button.ghost { background:transparent; color:var(--text); border:1px solid var(--line); width:auto; margin:0; padding:8px 12px; }
-  button.danger { background:var(--occ); }
-  .row { display:flex; gap:8px; }
-  .row > * { flex:1; }
-  .bay-head { display:flex; justify-content:space-between; align-items:center; }
-  .badge { padding:4px 10px; border-radius:99px; color:#fff; font-size:.85rem; text-transform:capitalize; }
-  .free { background:var(--free); } .booked { background:var(--booked); } .occupied { background:var(--occ); }
-  .muted { color:var(--muted); font-size:.9rem; margin-top:6px; }
-  .warn { color:var(--occ); font-weight:600; margin-top:6px; }
-  #err { color:var(--occ); margin-top:8px; font-size:.9rem; }
-  .hidden { display:none; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0e131b; --card:#171e29; --text:#e8edf5; --muted:#92a0b5; --line:#263041; --shadow:0 4px 20px rgba(0,0,0,.35); }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+  .hero { background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff; padding:18px 16px 70px; }
+  .hero-in { max-width:640px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .logo { display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.15rem; }
+  .logo span { background:rgba(255,255,255,.2); border-radius:10px; width:36px; height:36px; display:grid; place-items:center; font-size:1.2rem; }
+  .who { font-size:.8rem; opacity:.92; text-align:right; word-break:break-all; }
+  #offline { background:var(--occ); color:#fff; text-align:center; padding:8px; font-size:.85rem; font-weight:600; }
+  main { max-width:640px; margin:-52px auto 40px; padding:0 14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:14px; box-shadow:var(--shadow); }
+  h2 { margin:0 0 4px; font-size:1.2rem; }
+  p.sub { margin:0 0 14px; color:var(--muted); font-size:.92rem; }
+  label { font-size:.82rem; color:var(--muted); display:block; margin-top:12px; }
+  input, select { width:100%; font:inherit; padding:12px 14px; margin-top:5px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  :focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+  button { font:inherit; cursor:pointer; border:none; border-radius:10px; padding:12px 16px; font-weight:600; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .primary { background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff; width:100%; margin-top:16px; }
+  .ghost { background:transparent; color:var(--brand); padding:8px 6px; }
+  .outline { background:transparent; border:1px solid var(--line); color:var(--text); }
+  .danger { background:var(--occ); color:#fff; width:100%; margin-top:12px; }
+  .seg { display:flex; gap:4px; background:var(--bg); border-radius:12px; padding:4px; margin-bottom:6px; }
+  .seg button { flex:1; background:transparent; color:var(--muted); padding:10px; }
+  .seg button.on { background:var(--card); color:var(--text); box-shadow:var(--shadow); }
+  .bar-tabs { display:flex; gap:6px; padding:6px; align-items:center; }
+  .bar-tabs .seg { flex:1; margin:0; }
+  .center { text-align:center; }
+  .icon-big { font-size:2.6rem; margin-bottom:6px; }
+  .spinner { width:34px; height:34px; border:4px solid var(--line); border-top-color:var(--brand); border-radius:50%; margin:10px auto; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .greet { margin:0 2px 10px; font-weight:600; }
+  .summary { display:flex; gap:10px; margin-bottom:14px; }
+  .chip { flex:1; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; box-shadow:var(--shadow); }
+  .chip b { display:block; font-size:1.5rem; }
+  .chip small { color:var(--muted); }
+  .bay { position:relative; overflow:hidden; }
+  .bay::before { content:""; position:absolute; left:0; top:0; bottom:0; width:6px; background:var(--c, var(--line)); }
+  .bay.free { --c:var(--free); } .bay.booked { --c:var(--booked); } .bay.occupied { --c:var(--occ); }
+  .bay-top { display:flex; justify-content:space-between; align-items:center; }
+  .bay-name { font-size:1.15rem; font-weight:700; }
+  .badge { padding:4px 12px; border-radius:99px; color:#fff; font-size:.8rem; font-weight:600; background:var(--c); text-transform:capitalize; }
+  .meta { color:var(--muted); font-size:.85rem; margin-top:8px; display:flex; gap:14px; flex-wrap:wrap; }
+  .timer { margin-top:14px; }
+  .timer-row { display:flex; justify-content:space-between; align-items:baseline; font-size:.9rem; }
+  .timer-row b { font-size:1.4rem; font-variant-numeric:tabular-nums; }
+  .bar { height:8px; background:var(--bg); border-radius:99px; margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--c); border-radius:99px; transition:width 1s linear; }
+  .warn { margin-top:10px; background:rgba(220,38,38,.12); color:var(--occ); padding:10px 12px; border-radius:10px; font-size:.88rem; font-weight:600; }
+  .note { margin-top:10px; background:rgba(79,70,229,.1); color:var(--brand); padding:10px 12px; border-radius:10px; font-size:.88rem; }
+  .hist { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); gap:10px; }
+  .hist:last-child { border-bottom:none; }
+  .hist small { color:var(--muted); display:block; margin-top:2px; }
+  .tag { font-size:.75rem; padding:3px 10px; border-radius:99px; font-weight:600; white-space:nowrap; text-transform:capitalize; }
+  .t-active { background:rgba(217,119,6,.15); color:var(--booked); }
+  .t-completed { background:rgba(22,163,74,.15); color:var(--free); }
+  .t-cancelled { background:rgba(106,119,139,.18); color:var(--muted); }
+  .empty { text-align:center; color:var(--muted); padding:30px 10px; }
+  #toasts { position:fixed; left:0; right:0; bottom:18px; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none; z-index:20; }
+  .toast { background:#162033; color:#fff; padding:12px 18px; border-radius:12px; font-size:.9rem; box-shadow:var(--shadow); max-width:90%; }
+  .toast.err { background:var(--occ); }
+  .toast.ok { background:var(--free); }
+  .hidden { display:none !important; }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation:none; } .bar i { transition:none; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Smart Parking</h1>
-  <button id="logout" class="ghost hidden">Log out</button>
-</header>
+<div class="hero">
+  <div class="hero-in">
+    <div class="logo"><span>🅿️</span> Smart Parking</div>
+    <div class="who hidden" id="who"></div>
+  </div>
+</div>
+<div id="offline" class="hidden" role="status">You are offline. Trying to reconnect...</div>
+
 <main>
-  <section id="authBox" class="card">
-    <strong>Log in or sign up</strong>
-    <input id="email" type="email" placeholder="Email" autocomplete="email">
-    <input id="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
-    <div class="row">
-      <button id="loginBtn">Log in</button>
-      <button id="signupBtn" class="ghost" style="width:100%;margin-top:8px">Sign up</button>
-    </div>
-    <div id="err"></div>
+  <section id="loadingView" class="card center">
+    <div class="spinner" aria-hidden="true"></div>
+    <p class="sub">Loading...</p>
   </section>
 
-  <section id="app" class="hidden">
-    <div id="bays"></div>
+  <!-- LOGIN / SIGN UP -->
+  <section id="authView" class="card hidden">
+    <div class="seg">
+      <button type="button" id="tabLogin" class="on">Log in</button>
+      <button type="button" id="tabSignup">Sign up</button>
+    </div>
+    <form id="authForm" novalidate>
+      <div id="nameWrap" class="hidden">
+        <label for="name">Your name</label>
+        <input id="name" placeholder="e.g. Mustapha" autocomplete="name" maxlength="40">
+      </div>
+      <label for="email">Email</label>
+      <input id="email" type="email" placeholder="you@gmail.com" autocomplete="email" inputmode="email">
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="At least 6 characters" autocomplete="current-password">
+      <button id="authBtn" type="submit" class="primary">Log in</button>
+    </form>
+    <div class="center"><button type="button" id="forgot" class="ghost">Forgot password?</button></div>
+  </section>
+
+  <!-- VERIFY EMAIL -->
+  <section id="verifyView" class="card center hidden">
+    <div class="icon-big">📧</div>
+    <h2>Verify your email</h2>
+    <p class="sub">We sent a link to <b id="verEmail"></b>. Open it, then come back here. Check your spam folder if you can't see it.</p>
+    <button type="button" id="verDone" class="primary">I've verified my email</button>
+    <button type="button" id="verResend" class="ghost">Resend email</button>
+    <button type="button" id="verOut" class="ghost">Use a different email</button>
+  </section>
+
+  <!-- APP -->
+  <section id="appView" class="hidden">
+    <div class="card bar-tabs">
+      <div class="seg">
+        <button type="button" id="tabSpaces" class="on">Spaces</button>
+        <button type="button" id="tabHistory">My history</button>
+      </div>
+      <button type="button" id="logout" class="outline">Log out</button>
+    </div>
+    <div id="spacesPane">
+      <p class="greet" id="greet"></p>
+      <div class="summary" id="summary"></div>
+      <div id="bays"></div>
+    </div>
+    <div id="historyPane" class="hidden">
+      <div class="card" id="historyList"></div>
+    </div>
   </section>
 </main>
+<div id="toasts" aria-live="polite"></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword,
-         createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, onValue, runTransaction, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+         sendEmailVerification, sendPasswordResetEmail, updateProfile, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, onValue, runTransaction, update, push, set }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCzY1z1mwBgpgEVHwCf13dA22u0zO2ishI",
@@ -70,94 +165,325 @@ const firebaseConfig = {
   messagingSenderId: "786750210871",
   appId: "1:786750210871:web:758871e9855a32819b10b2"
 };
-
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+
 const $ = id => document.getElementById(id);
-const BAY_IDS = ["bay1", "bay2"];
-const LABELS = { bay1: "Space 1", bay2: "Space 2" };
-let bayData = {};
-let unsubscribers = [];
+const BAYS = ["bay1", "bay2"];
+const LABEL = { bay1: "Space 1", bay2: "Space 2" };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const nowSec = () => Math.floor(Date.now() / 1000);
 
-// ---------- auth ----------
-const showErr = e => { $("err").textContent = e.message.replace("Firebase: ", ""); };
-$("loginBtn").onclick = () => signInWithEmailAndPassword(auth, $("email").value, $("password").value).catch(showErr);
-$("signupBtn").onclick = () => createUserWithEmailAndPassword(auth, $("email").value, $("password").value).catch(showErr);
-$("logout").onclick = () => signOut(auth);
+let mode = "login", tab = "spaces";
+let bayData = {}, bookings = {}, durs = { bay1: 60, bay2: 60 }, armed = {};
+let unsubs = [], resendLock = 0;
 
-onAuthStateChanged(auth, user => {
-  const loggedIn = !!user;
-  $("authBox").classList.toggle("hidden", loggedIn);
-  $("app").classList.toggle("hidden", !loggedIn);
-  $("logout").classList.toggle("hidden", !loggedIn);
-  unsubscribers.forEach(u => u());
-  unsubscribers = [];
-  if (loggedIn) {
-    BAY_IDS.forEach(id => {
-      unsubscribers.push(onValue(ref(db, "bays/" + id), snap => {
-        bayData[id] = snap.val() || {};
-        render();
-      }));
-    });
-  }
+// ---------- helpers ----------
+function toast(msg, type = "") {
+  const t = document.createElement("div");
+  t.className = "toast " + type;
+  t.textContent = msg;
+  $("toasts").appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+const ERR = {
+  "invalid-credential": "Wrong email or password.",
+  "wrong-password": "Wrong email or password.",
+  "user-not-found": "Wrong email or password.",
+  "email-already-in-use": "That email is already registered. Try logging in.",
+  "weak-password": "Password must be at least 6 characters.",
+  "invalid-email": "That email address is not valid.",
+  "missing-password": "Enter your password.",
+  "too-many-requests": "Too many attempts. Wait a few minutes and try again.",
+  "network-request-failed": "No internet connection.",
+  "unauthorized-domain": "This website is not authorized in Firebase yet."
+};
+function cleanErr(e) {
+  const code = String(e.code || "").replace("auth/", "");
+  if (ERR[code]) return ERR[code];
+  if (String(e.message || "").includes("PERMISSION_DENIED")) return "Permission denied. Make sure your email is verified.";
+  return "Something went wrong. Please try again.";
+}
+
+function show(view) {
+  ["loadingView", "authView", "verifyView", "appView"].forEach(v => $(v).classList.toggle("hidden", v !== view));
+  $("who").classList.toggle("hidden", view === "authView" || view === "loadingView");
+}
+
+function setWho(user) {
+  $("who").innerHTML = esc(user.displayName || "") + (user.displayName ? "<br>" : "") + esc(user.email);
+}
+
+function setMode(m) {
+  mode = m;
+  $("tabLogin").classList.toggle("on", m === "login");
+  $("tabSignup").classList.toggle("on", m === "signup");
+  $("nameWrap").classList.toggle("hidden", m !== "signup");
+  $("authBtn").textContent = m === "login" ? "Log in" : "Create account";
+  $("forgot").classList.toggle("hidden", m === "signup");
+  $("password").autocomplete = m === "login" ? "current-password" : "new-password";
+}
+$("tabLogin").onclick = () => setMode("login");
+$("tabSignup").onclick = () => setMode("signup");
+
+// ---------- connection banner ----------
+onValue(ref(db, ".info/connected"), s => $("offline").classList.toggle("hidden", s.val() === true));
+
+// ---------- auth actions ----------
+$("authForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("email").value.trim(), pw = $("password").value;
+  if (!email || !pw) return toast("Enter your email and password", "err");
+  $("authBtn").disabled = true;
+  try {
+    if (mode === "signup") {
+      const name = $("name").value.trim();
+      if (!name) return toast("Enter your name", "err");
+      if (pw.length < 6) return toast(ERR["weak-password"], "err");
+      const cred = await createUserWithEmailAndPassword(auth, email, pw);
+      await updateProfile(cred.user, { displayName: name });
+      setWho(cred.user);
+      await sendEmailVerification(cred.user);
+      resendLock = Date.now() + 60000;
+      toast("Verification email sent", "ok");
+    } else {
+      await signInWithEmailAndPassword(auth, email, pw);
+    }
+  } catch (err) { toast(cleanErr(err), "err"); }
+  finally { $("authBtn").disabled = false; }
 });
 
+$("forgot").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return toast("Type your email first", "err");
+  try { await sendPasswordResetEmail(auth, email); toast("Password reset email sent", "ok"); }
+  catch (e) { toast(cleanErr(e), "err"); }
+};
+
+async function checkVerified(manual) {
+  const u = auth.currentUser;
+  if (!u) return;
+  try {
+    await u.reload();
+    if (u.emailVerified) {
+      await u.getIdToken(true);   // refresh so database rules see the verified flag
+      route(u);
+    } else if (manual) {
+      toast("Not verified yet. Open the link in your email first.", "err");
+    }
+  } catch (e) { if (manual) toast(cleanErr(e), "err"); }
+}
+$("verDone").onclick = () => checkVerified(true);
+$("verResend").onclick = async () => {
+  if (Date.now() < resendLock) return toast("Please wait a minute before resending", "err");
+  try { await sendEmailVerification(auth.currentUser); resendLock = Date.now() + 60000; toast("Email sent again", "ok"); }
+  catch (e) { toast(cleanErr(e), "err"); }
+};
+$("verOut").onclick = () => signOut(auth);
+$("logout").onclick = () => signOut(auth);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && !$("verifyView").classList.contains("hidden")) checkVerified(false);
+});
+
+// ---------- routing ----------
+function stopListening() { unsubs.forEach(u => u()); unsubs = []; bayData = {}; bookings = {}; armed = {}; }
+
+function route(user) {
+  stopListening();
+  if (!user) { show("authView"); return; }
+  setWho(user);
+  if (!user.emailVerified) {
+    $("verEmail").textContent = user.email;
+    show("verifyView");
+    return;
+  }
+  show("appView");
+  const onErr = () => toast("Could not load data. Check your connection or permissions.", "err");
+  BAYS.forEach(id => unsubs.push(onValue(ref(db, "bays/" + id), s => { bayData[id] = s.val() || {}; render(); }, onErr)));
+  unsubs.push(onValue(ref(db, "history/" + user.uid), s => { bookings = s.val() || {}; render(); }, onErr));
+}
+onAuthStateChanged(auth, route);
+
+// ---------- tabs ----------
+function setTab(t) {
+  tab = t;
+  $("tabSpaces").classList.toggle("on", t === "spaces");
+  $("tabHistory").classList.toggle("on", t === "history");
+  $("spacesPane").classList.toggle("hidden", t !== "spaces");
+  $("historyPane").classList.toggle("hidden", t !== "history");
+  render();
+}
+$("tabSpaces").onclick = () => setTab("spaces");
+$("tabHistory").onclick = () => setTab("history");
+
 // ---------- booking ----------
+const myActive = () => BAYS.find(id => {
+  const b = bayData[id];
+  return b && b.bookedBy === auth.currentUser.uid && b.bookedUntil > nowSec();
+});
+
 async function book(id) {
-  const mins = parseInt($("dur-" + id).value, 10);
+  if (myActive()) return toast("You already have an active booking", "err");
   const uid = auth.currentUser.uid;
-  const until = Math.floor(Date.now() / 1000) + mins * 60;
+  const mins = durs[id], start = nowSec(), until = start + mins * 60;
+  const hRef = push(ref(db, "history/" + uid));
   try {
     const res = await runTransaction(ref(db, "bays/" + id), cur => {
-      if (cur === null) return cur;               // first pass, server value comes next
-      if (cur.status !== "free") return;          // abort: someone got it first
+      if (cur === null) return cur;
+      if (cur.status !== "free") return;
       cur.status = "booked";
       cur.bookedBy = uid;
+      cur.bookedAt = start;
       cur.bookedUntil = until;
+      cur.bookingId = hRef.key;
       return cur;
     });
-    if (!res.committed) alert("Sorry, that space was just taken.");
-  } catch (e) { alert(e.message); }
+    if (!res.committed) return toast("Sorry, that space was just taken", "err");
+    await set(hRef, { bay: id, start, until, minutes: mins, status: "active" });
+    toast(LABEL[id] + " booked for " + mins + " minutes", "ok");
+  } catch (e) { toast(cleanErr(e), "err"); }
 }
 
-function cancel(id) {
-  update(ref(db, "bays/" + id), { bookedUntil: 0, bookedBy: "", status: "free" });
+async function cancelBooking(id) {
+  if (!armed[id] || armed[id] < Date.now()) {          // first tap: ask to confirm
+    armed[id] = Date.now() + 4000;
+    render();
+    return;
+  }
+  armed[id] = 0;
+  const uid = auth.currentUser.uid, b = bayData[id];
+  const updates = {};
+  updates[`bays/${id}/bookedUntil`] = 0;
+  updates[`bays/${id}/bookedBy`] = "";
+  updates[`bays/${id}/bookingId`] = "";
+  updates[`bays/${id}/status`] = "free";
+  if (b.bookingId) {
+    updates[`history/${uid}/${b.bookingId}/status`] = "cancelled";
+    updates[`history/${uid}/${b.bookingId}/ended`] = nowSec();
+  }
+  try { await update(ref(db), updates); toast("Booking cancelled", "ok"); }
+  catch (e) { toast(cleanErr(e), "err"); }
 }
-window.book = book;
-window.cancel = cancel;
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act]");
+  if (!el || el.disabled) return;
+  if (el.dataset.act === "book") book(el.dataset.id);
+  if (el.dataset.act === "cancel") cancelBooking(el.dataset.id);
+});
+document.addEventListener("change", e => {
+  const s = e.target.closest("select[data-dur]");
+  if (s) durs[s.dataset.dur] = +s.value;
+});
 
 // ---------- display ----------
 function fmt(sec) {
-  const m = Math.floor(sec / 60), s = sec % 60;
-  return m + "m " + String(s).padStart(2, "0") + "s";
+  sec = Math.max(0, sec);
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const p = n => String(n).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
+}
+
+function bayCard(id) {
+  const b = bayData[id], uid = auth.currentUser.uid, now = nowSec();
+  if (!b || !b.status)
+    return `<div class="card bay"><div class="bay-name">${LABEL[id]}</div><p class="sub">Waiting for the parking device...</p></div>`;
+
+  const mine = b.bookedBy === uid;
+  const left = (b.bookedUntil || 0) - now;
+  const active = left > 0 && b.status !== "free";
+  const stale = !!b.updatedAt && now - b.updatedAt > 45;
+  let body = `<div class="meta"><span>📡 ${esc(b.sensorState || "-")}</span><span>📏 ${esc(b.distance ?? "-")} cm</span></div>`;
+
+  if (stale) body += `<div class="warn">⚠️ The parking device is not responding. Booking is paused.</div>`;
+
+  if (active) {
+    const total = Math.max(1, b.bookedUntil - (b.bookedAt || b.bookedUntil - 3600));
+    const pct = Math.min(100, Math.max(0, (left / total) * 100));
+    body += `<div class="timer"><div class="timer-row"><span>${mine ? "Your time left" : "Reserved, time left"}</span>
+             <b class="t-left" data-until="${b.bookedUntil}">${fmt(left)}</b></div>
+             <div class="bar"><i class="t-bar" data-until="${b.bookedUntil}" data-total="${total}" style="width:${pct}%"></i></div></div>`;
+  } else if (b.status === "booked") {
+    body += `<div class="note">Booking time ended. Updating...</div>`;
+  }
+
+  if (b.overstay) body += `<div class="warn">⚠️ Booking time ended and the car is still parked.</div>`;
+
+  if (b.status === "free") {
+    const mineElsewhere = !!myActive();
+    const opts = [15, 30, 60, 120].map(m =>
+      `<option value="${m}" ${durs[id] === m ? "selected" : ""}>${m < 60 ? m + " minutes" : (m / 60) + (m === 60 ? " hour" : " hours")}</option>`).join("");
+    if (mineElsewhere) body += `<div class="note">You already have an active booking.</div>`;
+    body += `<label for="dur-${id}">How long?</label>
+             <select id="dur-${id}" data-dur="${id}">${opts}</select>
+             <button type="button" class="primary" data-act="book" data-id="${id}" ${stale || mineElsewhere ? "disabled" : ""}>Book ${LABEL[id]}</button>`;
+  } else if (b.status === "occupied" && !active && !b.overstay) {
+    body += `<div class="note">A car is parked here. Pick another space.</div>`;
+  }
+
+  if (mine && active) {
+    const confirming = armed[id] && armed[id] > Date.now();
+    body += `<button type="button" class="danger" data-act="cancel" data-id="${id}">${confirming ? "Tap again to confirm" : "Cancel my booking"}</button>`;
+  }
+
+  return `<div class="card bay ${esc(b.status)}"><div class="bay-top"><div class="bay-name">${LABEL[id]}</div>
+          <span class="badge">${esc(b.status)}</span></div>${body}</div>`;
+}
+
+function renderSpaces() {
+  const u = auth.currentUser;
+  $("greet").textContent = u.displayName ? `Hi, ${u.displayName} 👋` : "Welcome 👋";
+  const count = s => BAYS.filter(id => bayData[id] && bayData[id].status === s).length;
+  $("summary").innerHTML =
+    `<div class="chip"><b style="color:var(--free)">${count("free")}</b><small>Free</small></div>
+     <div class="chip"><b style="color:var(--booked)">${count("booked")}</b><small>Booked</small></div>
+     <div class="chip"><b style="color:var(--occ)">${count("occupied")}</b><small>Occupied</small></div>`;
+  $("bays").innerHTML = BAYS.map(bayCard).join("");
+}
+
+function renderHistory() {
+  const now = nowSec();
+  const rows = Object.entries(bookings).map(([k, h]) => ({ k, ...h })).sort((a, b) => b.start - a.start);
+  if (!rows.length) {
+    $("historyList").innerHTML = `<div class="empty">No bookings yet.<br>Your past bookings will show up here.</div>`;
+    return;
+  }
+  $("historyList").innerHTML = rows.map(h => {
+    const st = h.status === "active" && h.until < now ? "completed" : h.status;
+    const d = new Date(h.start * 1000);
+    const when = d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) + ", " +
+                 d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return `<div class="hist"><div><b>${esc(LABEL[h.bay] || h.bay)}</b><small>${esc(when)} · ${esc(h.minutes)} min</small></div>
+            <span class="tag t-${esc(st)}">${esc(st)}</span></div>`;
+  }).join("");
 }
 
 function render() {
-  if (!auth.currentUser) return;
-  const uid = auth.currentUser.uid;
-  const now = Math.floor(Date.now() / 1000);
-  $("bays").innerHTML = BAY_IDS.map(id => {
-    const b = bayData[id];
-    if (!b || !b.status) return `<div class="card"><strong>${LABELS[id]}</strong><div class="muted">Waiting for the device...</div></div>`;
-    const mine = b.bookedBy === uid;
-    const left = (b.bookedUntil || 0) - now;
-    let body = `<div class="muted">Sensor: ${b.sensorState || "-"} (${b.distance ?? "-"} cm)</div>`;
-    if (b.overstay) body += `<div class="warn">Booking time has ended and the car is still here.</div>`;
-    if (b.status === "booked" && left > 0)
-      body += `<div class="muted">${mine ? "Your booking" : "Reserved"}: ${fmt(left)} left</div>`;
-    if (b.status === "free")
-      body += `<select id="dur-${id}"><option value="15">15 minutes</option><option value="30">30 minutes</option>
-               <option value="60" selected>1 hour</option><option value="120">2 hours</option></select>
-               <button onclick="book('${id}')">Book this space</button>`;
-    if (mine && b.bookedUntil > 0 && b.status !== "free")
-      body += `<button class="danger" onclick="cancel('${id}')">Cancel my booking</button>`;
-    return `<div class="card"><div class="bay-head"><strong>${LABELS[id]}</strong>
-            <span class="badge ${b.status}">${b.status}</span></div>${body}</div>`;
-  }).join("");
+  if (!auth.currentUser || $("appView").classList.contains("hidden")) return;
+  if (tab === "spaces") renderSpaces(); else renderHistory();
 }
-// countdown ticks, but skip while a dropdown is open so it doesn't reset
-setInterval(() => { if (document.activeElement.tagName !== "SELECT") render(); }, 1000);
+
+// Update only the countdown numbers each second, so buttons and dropdowns are never disturbed
+function tick() {
+  if (tab !== "spaces") return;
+  const now = nowSec();
+  let redo = false;
+  document.querySelectorAll(".t-left").forEach(el => {
+    const left = +el.dataset.until - now;
+    if (left <= 0) redo = true; else el.textContent = fmt(left);
+  });
+  document.querySelectorAll(".t-bar").forEach(el => {
+    const left = +el.dataset.until - now, total = +el.dataset.total || 1;
+    el.style.width = Math.min(100, Math.max(0, (left / total) * 100)) + "%";
+  });
+  for (const id in armed) if (armed[id] && armed[id] < Date.now()) { armed[id] = 0; redo = true; }
+  if (redo) render();
+}
+setInterval(tick, 1000);
+
+setMode("login");
 </script>
 </body>
 </html>
