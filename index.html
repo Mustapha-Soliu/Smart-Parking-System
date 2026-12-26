@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#4f46e5">
 <meta name="description" content="Check live parking availability and book a space.">
 <title>Smart Parking</title>
+<script>
+  try { var t = localStorage.getItem("theme"); if (t) document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🅿️</text></svg>">
 <style>
   :root {
@@ -13,9 +16,15 @@
     --brand:#4f46e5; --brand2:#7c3aed; --free:#16a34a; --booked:#d97706; --occ:#dc2626;
     --shadow:0 4px 20px rgba(22,32,51,.07);
   }
+  :root[data-theme="dark"] { --bg:#0e131b; --card:#171e29; --text:#e8edf5; --muted:#92a0b5; --line:#263041; --shadow:0 4px 20px rgba(0,0,0,.35); }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#0e131b; --card:#171e29; --text:#e8edf5; --muted:#92a0b5; --line:#263041; --shadow:0 4px 20px rgba(0,0,0,.35); }
+    :root:not([data-theme="light"]) { --bg:#0e131b; --card:#171e29; --text:#e8edf5; --muted:#92a0b5; --line:#263041; --shadow:0 4px 20px rgba(0,0,0,.35); }
   }
+  .hero-right { display:flex; align-items:center; gap:10px; }
+  .theme-btn { background:rgba(255,255,255,.2); color:#fff; width:40px; height:40px; padding:0; border-radius:50%; font-size:1.15rem; line-height:1; }
+  .pw-wrap { position:relative; }
+  .pw-wrap input { padding-right:48px; }
+  .eye { position:absolute; right:4px; top:5px; bottom:0; margin:auto 0; height:40px; width:40px; padding:0; background:transparent; color:var(--muted); font-size:1.15rem; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
   .hero { background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff; padding:18px 16px 70px; }
@@ -85,6 +94,18 @@
   .dot.on { background:var(--free); } .dot.off { background:var(--occ); }
   .sm { width:auto; margin:0; padding:8px 12px; font-size:.85rem; }
   h3 { margin:0 0 6px; font-size:1rem; }
+  .sys { display:flex; align-items:center; gap:6px; font-size:.75rem; background:rgba(255,255,255,.2); padding:5px 10px; border-radius:99px; white-space:nowrap; }
+  .sys .dot { margin:0; }
+  .map { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .slot { border:2px dashed var(--line); border-radius:12px; padding:14px 6px; text-align:center; font-weight:700; background:var(--card); }
+  .slot small { display:block; font-weight:500; color:var(--muted); text-transform:capitalize; }
+  .slot.free { border-color:var(--free); } .slot.booked { border-color:var(--booked); } .slot.occupied { border-color:var(--occ); background:rgba(220,38,38,.08); }
+  .chart { display:flex; align-items:flex-end; gap:3px; height:90px; }
+  .chart i { flex:1; background:var(--brand); border-radius:3px 3px 0 0; min-height:2px; }
+  .axis { display:flex; justify-content:space-between; font-size:.7rem; color:var(--muted); margin-top:4px; }
+  .verify { display:flex; gap:8px; }
+  .verify input { margin-top:0; }
+  #codeOut { margin-top:10px; }
   .hidden { display:none !important; }
   @media (prefers-reduced-motion: reduce) { .spinner { animation:none; } .bar i { transition:none; } }
 </style>
@@ -93,7 +114,11 @@
 <div class="hero">
   <div class="hero-in">
     <div class="logo"><span>🅿️</span> Smart Parking</div>
-    <div class="who hidden" id="who"></div>
+    <div class="hero-right">
+      <div class="sys hidden" id="sys"><span class="dot"></span><span id="sysTxt">Checking...</span></div>
+      <div class="who hidden" id="who"></div>
+      <button type="button" id="themeBtn" class="theme-btn" aria-label="Switch between light and dark mode">🌙</button>
+    </div>
   </div>
 </div>
 <div id="offline" class="hidden" role="status">You are offline. Trying to reconnect...</div>
@@ -118,7 +143,14 @@
       <label for="email">Email</label>
       <input id="email" type="email" placeholder="you@gmail.com" autocomplete="email" inputmode="email">
       <label for="password">Password</label>
-      <input id="password" type="password" placeholder="At least 6 characters" autocomplete="current-password">
+      <div class="pw-wrap">
+        <input id="password" type="password" placeholder="At least 6 characters" autocomplete="current-password">
+        <button type="button" id="eye" class="eye" aria-label="Show password">👁️</button>
+      </div>
+      <div id="pw2Wrap" class="hidden">
+        <label for="password2">Confirm password</label>
+        <input id="password2" type="password" placeholder="Type it again" autocomplete="new-password">
+      </div>
       <button id="authBtn" type="submit" class="primary">Log in</button>
     </form>
     <div class="center"><button type="button" id="forgot" class="ghost">Forgot password?</button></div>
@@ -147,12 +179,16 @@
     <div id="spacesPane">
       <p class="greet" id="greet"></p>
       <div class="summary" id="summary"></div>
+      <div class="map" id="map"></div>
       <div id="bays"></div>
     </div>
     <div id="historyPane" class="hidden">
       <div class="card" id="historyList"></div>
     </div>
     <div id="adminPane" class="hidden">
+      <div class="card"><h3>Verify booking code</h3>
+        <div class="verify"><input id="codeIn" inputmode="numeric" maxlength="6" placeholder="6-digit code"><button type="button" id="codeBtn" class="primary sm">Check</button></div>
+        <div id="codeOut"></div></div>
       <div id="adminBody"></div>
     </div>
   </section>
@@ -187,10 +223,10 @@ const LABEL = { bay1: "Space 1", bay2: "Space 2" };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const nowSec = () => Math.floor(Date.now() / 1000);
 // Only this account sees the Admin tab. The database rules enforce it too.
-const ADMIN_UID = "ctWT7pjX6oeDH1bu7Jtk70mVLeU2";
+const ADMIN_UID = "VTKeM4gA0SMTtsWs8lxYDSUKAvQ2";
 
 let mode = "login", tab = "spaces";
-let bayData = {}, bookings = {}, allBookings = {}, durs = { bay1: 60, bay2: 60 }, armed = {};
+let bayData = {}, bookings = {}, allBookings = {}, durs = { bay1: 60, bay2: 60 }, armed = {}, warned = {};
 let unsubs = [], resendLock = 0;
 
 // ---------- helpers ----------
@@ -224,6 +260,7 @@ function cleanErr(e) {
 function show(view) {
   ["loadingView", "authView", "verifyView", "appView"].forEach(v => $(v).classList.toggle("hidden", v !== view));
   $("who").classList.toggle("hidden", view === "authView" || view === "loadingView");
+  $("sys").classList.toggle("hidden", view !== "appView");
 }
 
 function setWho(user) {
@@ -235,6 +272,7 @@ function setMode(m) {
   $("tabLogin").classList.toggle("on", m === "login");
   $("tabSignup").classList.toggle("on", m === "signup");
   $("nameWrap").classList.toggle("hidden", m !== "signup");
+  $("pw2Wrap").classList.toggle("hidden", m !== "signup");
   $("authBtn").textContent = m === "login" ? "Log in" : "Create account";
   $("forgot").classList.toggle("hidden", m === "signup");
   $("password").autocomplete = m === "login" ? "current-password" : "new-password";
@@ -256,6 +294,7 @@ $("authForm").addEventListener("submit", async e => {
       const name = $("name").value.trim();
       if (!name) return toast("Enter your name", "err");
       if (pw.length < 6) return toast(ERR["weak-password"], "err");
+      if (pw !== $("password2").value) return toast("Passwords do not match", "err");
       const cred = await createUserWithEmailAndPassword(auth, email, pw);
       await updateProfile(cred.user, { displayName: name });
       setWho(cred.user);
@@ -351,6 +390,7 @@ async function book(id) {
   const uid = auth.currentUser.uid;
   const mins = durs[id], start = nowSec(), until = start + mins * 60;
   const hRef = push(ref(db, "history/" + uid));
+  const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
   try {
     const res = await runTransaction(ref(db, "bays/" + id), cur => {
       if (cur === null) return cur;
@@ -364,7 +404,7 @@ async function book(id) {
     });
     if (!res.committed) return toast("Sorry, that space was just taken", "err");
     await set(hRef, { bay: id, start, until, minutes: mins, status: "active",
-                      name: auth.currentUser.displayName || "", email: auth.currentUser.email || "" });
+                      name: auth.currentUser.displayName || "", email: auth.currentUser.email || "", code });
     toast(LABEL[id] + " booked for " + mins + " minutes", "ok");
   } catch (e) { toast(cleanErr(e), "err"); }
 }
@@ -414,11 +454,29 @@ async function adminFree(id) {
   catch (e) { toast(cleanErr(e), "err"); }
 }
 
+async function extend(id) {
+  const uid = auth.currentUser.uid, b = bayData[id];
+  try {
+    const res = await runTransaction(ref(db, "bays/" + id), cur => {
+      if (!cur || cur.bookedBy !== uid || !(cur.bookedUntil > nowSec())) return;
+      cur.bookedUntil += 900;
+      return cur;
+    });
+    if (!res.committed) return toast("Could not extend this booking", "err");
+    const until = res.snapshot.val().bookedUntil, h = bookings[b.bookingId];
+    delete warned[b.bookingId];
+    if (h) await update(ref(db, `history/${uid}/${b.bookingId}`), { until, minutes: Math.round((until - h.start) / 60) });
+    toast("Added 15 minutes", "ok");
+  } catch (e) { toast(cleanErr(e), "err"); }
+}
+
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]");
   if (!el || el.disabled) return;
   if (el.dataset.act === "book") book(el.dataset.id);
   if (el.dataset.act === "cancel") cancelBooking(el.dataset.id);
+  if (el.dataset.act === "extend") extend(el.dataset.id);
+  if (el.dataset.act === "arrive") confirmArrival();
   if (el.dataset.act === "adminFree") adminFree(el.dataset.id);
 });
 document.addEventListener("change", e => {
@@ -473,6 +531,9 @@ function bayCard(id) {
 
   if (mine && active) {
     const confirming = armed[id] && armed[id] > Date.now();
+    const hh = bookings[b.bookingId];
+    if (hh && hh.code) body += `<div class="note">Your booking code: <b style="font-size:1.3rem;letter-spacing:3px">${esc(hh.code)}</b><br>Show this at the entrance.${hh.checkedInAt ? " ✔ Checked in" : ""}</div>`;
+    body += `<button type="button" class="outline" style="width:100%;margin-top:10px" data-act="extend" data-id="${id}">+15 minutes</button>`;
     body += `<button type="button" class="danger" data-act="cancel" data-id="${id}">${confirming ? "Tap again to confirm" : "Cancel my booking"}</button>`;
   }
 
@@ -488,6 +549,8 @@ function renderSpaces() {
     `<div class="chip"><b style="color:var(--free)">${count("free")}</b><small>Free</small></div>
      <div class="chip"><b style="color:var(--booked)">${count("booked")}</b><small>Booked</small></div>
      <div class="chip"><b style="color:var(--occ)">${count("occupied")}</b><small>Occupied</small></div>`;
+  $("map").innerHTML = BAYS.map(id => { const st = (bayData[id] && bayData[id].status) || "unknown";
+    return `<div class="slot ${esc(st)}">🚗 ${LABEL[id]}<small>${esc(st)}</small></div>`; }).join("");
   $("bays").innerHTML = BAYS.map(bayCard).join("");
 }
 
@@ -504,7 +567,7 @@ function renderHistory() {
     const d = new Date(h.start * 1000);
     const when = d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) + ", " +
                  d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return `<div class="hist"><div><b>${esc(LABEL[h.bay] || h.bay)}</b><small>${esc(when)} · ${esc(h.minutes)} min</small></div>
+    return `<div class="hist"><div><b>${esc(LABEL[h.bay] || h.bay)}</b><small>${esc(when)} · ${esc(h.minutes)} min${h.code ? " · code " + esc(h.code) : ""}</small></div>
             <span class="tag t-${esc(st)}">${esc(label)}</span></div>`;
   }).join("");
 }
@@ -551,17 +614,32 @@ function renderAdmin() {
     const d = new Date(h.start * 1000);
     const when = d.toLocaleDateString([], { day: "numeric", month: "short" }) + ", " +
                  d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return `<div class="hist"><div><b>${who(h)}</b><small>${esc(LABEL[h.bay] || h.bay)} · ${esc(when)} · ${esc(h.minutes)} min</small></div>
+    return `<div class="hist"><div><b>${who(h)}</b><small>${esc(LABEL[h.bay] || h.bay)} · ${esc(when)} · ${esc(h.minutes)} min${h.checkedInAt ? " · ✔ arrived" : ""}${h.code ? " · " + esc(h.code) : ""}</small></div>
             <span class="tag t-${esc(st)}">${esc(label)}</span></div>`;
   }).join("") || `<div class="empty">No bookings yet.</div>`;
 
-  $("adminBody").innerHTML = stats +
+  const hrs = Array(24).fill(0);
+  rows.forEach(r => hrs[new Date(r.start * 1000).getHours()]++);
+  const mx = Math.max(1, ...hrs);
+  const chart = `<div class="card"><h3>Busy hours</h3><div class="chart">${hrs.map((n, h) =>
+    `<i title="${h}:00, ${n} booking${n === 1 ? "" : "s"}" style="height:${Math.round(n / mx * 100)}%"></i>`).join("")}</div>
+    <div class="axis"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span></div></div>`;
+  $("adminBody").innerHTML = stats + chart +
     `<div class="card"><h3>Parking spaces</h3>${spaces}</div>` +
     `<div class="card"><h3>All bookings</h3>${list}</div>`;
 }
 
+function paintSys() {
+  const now = nowSec();
+  const ts = BAYS.map(id => bayData[id] && bayData[id].updatedAt).filter(Boolean);
+  const on = ts.some(t => now - t <= 45);
+  $("sys").querySelector(".dot").className = "dot " + (ts.length ? (on ? "on" : "off") : "");
+  $("sysTxt").textContent = !ts.length ? "No device data" : on ? "System online" : "System offline";
+}
+
 function render() {
   if (!auth.currentUser || $("appView").classList.contains("hidden")) return;
+  paintSys();
   if (tab === "spaces") renderSpaces();
   else if (tab === "history") renderHistory();
   else renderAdmin();
@@ -569,6 +647,19 @@ function render() {
 
 // Update only the countdown numbers each second, so buttons and dropdowns are never disturbed
 function tick() {
+  paintSys();
+  const nw = nowSec();
+  BAYS.forEach(id => {                      // 5-minute warning for my own booking
+    const b = bayData[id];
+    if (auth.currentUser && b && b.bookedBy === auth.currentUser.uid) {
+      const l = b.bookedUntil - nw;
+      if (l > 0 && l <= 300 && !warned[b.bookingId]) {
+        warned[b.bookingId] = true;
+        toast("⏰ Your booking ends in " + Math.ceil(l / 60) + " min. Tap +15 minutes to extend.");
+        if (navigator.vibrate) navigator.vibrate(200);
+      }
+    }
+  });
   if (tab !== "spaces") {
     let exp = false;
     for (const id in armed) if (armed[id] && armed[id] < Date.now()) { armed[id] = 0; exp = true; }
@@ -591,8 +682,63 @@ function tick() {
 setInterval(tick, 1000);
 setInterval(() => { if (tab === "admin") render(); }, 5000);   // keep device status fresh
 
+// ---------- show / hide password ----------
+$("eye").onclick = () => {
+  const p = $("password"), showing = p.type === "text";
+  p.type = showing ? "password" : "text";
+  $("password2").type = p.type;
+  $("eye").textContent = showing ? "👁️" : "🙈";
+  $("eye").setAttribute("aria-label", showing ? "Show password" : "Hide password");
+};
+
+// ---------- light / dark mode ----------
+function currentTheme() {
+  return document.documentElement.getAttribute("data-theme") ||
+         (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+}
+function paintThemeBtn() {
+  const dark = currentTheme() === "dark";
+  $("themeBtn").textContent = dark ? "☀️" : "🌙";
+  $("themeBtn").title = dark ? "Switch to light mode" : "Switch to dark mode";
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", dark ? "#171e29" : "#4f46e5");
+}
+$("themeBtn").onclick = () => {
+  const next = currentTheme() === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try { localStorage.setItem("theme", next); } catch (e) {}
+  paintThemeBtn();
+};
+paintThemeBtn();
+
+// ---------- admin: check a booking code ----------
+let foundCode = null;
+function checkCode() {
+  const c = $("codeIn").value.trim(), now = nowSec(), out = $("codeOut");
+  foundCode = null;
+  if (c.length !== 6) { out.innerHTML = `<div class="warn">Enter the 6-digit code.</div>`; return; }
+  let hit = null;
+  Object.entries(allBookings).forEach(([uid, list]) => Object.entries(list || {}).forEach(([k, h]) => {
+    if (h.code === c && h.status === "active" && h.until > now) hit = { uid, k, ...h };
+  }));
+  if (!hit) { out.innerHTML = `<div class="warn">✖ Code not valid, expired, or cancelled.</div>`; return; }
+  foundCode = hit;
+  const until = new Date(hit.until * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  out.innerHTML = `<div class="note">✔ Valid: <b>${esc(hit.name || hit.email || "Driver")}</b>, ${esc(LABEL[hit.bay] || hit.bay)}, until ${until}${hit.checkedInAt ? " (already checked in)" : ""}</div>` +
+    (hit.checkedInAt ? "" : `<button type="button" class="primary" data-act="arrive">Confirm arrival</button>`);
+}
+async function confirmArrival() {
+  if (!foundCode || auth.currentUser.uid !== ADMIN_UID) return;
+  try {
+    await update(ref(db, `history/${foundCode.uid}/${foundCode.k}`), { checkedInAt: nowSec() });
+    foundCode = null; $("codeIn").value = "";
+    $("codeOut").innerHTML = `<div class="note">✔ Arrival confirmed.</div>`;
+    toast("Arrival confirmed", "ok");
+  } catch (e) { toast(cleanErr(e), "err"); }
+}
+$("codeBtn").onclick = checkCode;
+$("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") checkCode(); });
+
 setMode("login");
 </script>
 </body>
 </html>
-
