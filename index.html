@@ -146,6 +146,35 @@
   .rules { font-size:.8rem; color:var(--muted); margin-top:8px; display:grid; gap:3px; }
   .rules .ok { color:var(--free); font-weight:600; }
   @media (prefers-reduced-motion: reduce) { .drawer, button { transition:none; } html { scroll-behavior:auto; } }
+  /* ---- detail: welcome banner, legend, richer map, footer ---- */
+  .hero { background:radial-gradient(circle at 88% 12%, rgba(255,255,255,.22), transparent 38%), radial-gradient(circle at 8% 90%, rgba(255,255,255,.12), transparent 40%), linear-gradient(135deg,var(--brand),var(--brand2)); }
+  .welcome { max-width:640px; margin:22px auto 0; }
+  .welcome h1 { margin:0 0 8px; font-size:1.6rem; line-height:1.2; }
+  .welcome > p { margin:0 0 16px; opacity:.92; font-size:.95rem; }
+  .features { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .features div { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.2); border-radius:14px; padding:12px; }
+  .features span { font-size:1.4rem; display:block; margin-bottom:4px; }
+  .features small { display:block; opacity:.85; margin-top:2px; font-size:.78rem; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; font-size:.8rem; color:var(--muted); margin:-4px 2px 12px; }
+  .lg { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px; }
+  .lg.free { background:var(--free); } .lg.booked { background:var(--booked); } .lg.occupied { background:var(--occ); }
+  #updated { margin-left:auto; }
+  .slot { padding:20px 6px; }
+  .slot .car { font-size:2rem; display:block; margin-bottom:4px; }
+  .bay { transition:transform .15s, box-shadow .15s; }
+  @media (hover:hover) { .bay:hover { transform:translateY(-2px); box-shadow:0 8px 28px rgba(22,32,51,.12); } }
+  .foot { text-align:center; color:var(--muted); font-size:.8rem; padding:6px 14px 28px; }
+  @media (min-width:900px) { .welcome { max-width:1080px; } .welcome h1 { font-size:2.2rem; } .features { grid-template-columns:repeat(4,1fr); } }
+  .section { margin:6px 0 20px; }
+  .section h2 { font-size:1.25rem; margin:0 0 12px; }
+  .steps { display:grid; grid-template-columns:1fr; gap:10px; }
+  .step { display:flex; gap:12px; align-items:flex-start; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:var(--shadow); }
+  .step .n { flex:0 0 32px; height:32px; border-radius:50%; background:linear-gradient(135deg,var(--brand),var(--brand2)); color:#fff; display:grid; place-items:center; font-weight:700; }
+  .step small { display:block; color:var(--muted); margin-top:2px; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:2px 14px; margin-bottom:8px; }
+  summary { cursor:pointer; padding:12px 0; font-weight:600; min-height:44px; }
+  details p { margin:0 0 12px; color:var(--muted); font-size:.92rem; }
+  @media (min-width:900px) { .steps { grid-template-columns:repeat(3,1fr); } }
   .hidden { display:none !important; }
   @media (prefers-reduced-motion: reduce) { .spinner { animation:none; } .bar i { transition:none; } }
 </style>
@@ -161,6 +190,16 @@
       <button type="button" id="themeBtn" class="theme-btn" aria-label="Switch between light and dark mode">🌙</button>
     </div>
   </div>
+  <div class="welcome hidden" id="welcome">
+    <h1>Find and book a parking space in seconds</h1>
+    <p>Live availability from smart sensors at the shopping complex. No more driving around looking for a spot.</p>
+    <div class="features">
+      <div><span>📡</span><b>Live status</b><small>Sensors show which spaces are free right now.</small></div>
+      <div><span>⏱️</span><b>Timed booking</b><small>Reserve from 15 minutes up to 2 hours.</small></div>
+      <div><span>🔢</span><b>Booking code</b><small>Show your 6-digit code at the entrance.</small></div>
+      <div><span>🔒</span><b>Verified drivers</b><small>Every account confirms its email.</small></div>
+    </div>
+  </div>
 </div>
 <div id="scrim" class="scrim hidden"></div>
 <nav id="drawer" class="drawer" aria-label="Menu">
@@ -168,6 +207,7 @@
   <div class="drawer-user" id="drawerUser"></div>
   <button type="button" class="nav-item on" data-nav="spaces">🅿️ Spaces</button>
   <button type="button" class="nav-item" data-nav="history">🕘 My history</button>
+  <button type="button" class="nav-item" data-nav="help">❓ Help</button>
   <button type="button" class="nav-item hidden" id="navAdmin" data-nav="admin">🛡️ Admin</button>
   <button type="button" class="nav-item" id="navLogout">🚪 Log out</button>
 </nav>
@@ -207,6 +247,8 @@
     <div class="center"><button type="button" id="forgot" class="ghost">Forgot password?</button></div>
   </section>
 
+  <section id="landing" class="hidden"></section>
+
   <!-- VERIFY EMAIL -->
   <section id="verifyView" class="card center hidden">
     <div class="icon-big">📧</div>
@@ -223,6 +265,7 @@
     <div id="spacesPane">
       <p class="greet" id="greet"></p>
       <div class="summary" id="summary"></div>
+      <div class="legend"><span><i class="lg free"></i>Free</span><span><i class="lg booked"></i>Booked</span><span><i class="lg occupied"></i>Occupied</span><span id="updated"></span></div>
       <div class="map" id="map"></div>
       <div id="bays"></div>
     </div>
@@ -235,8 +278,10 @@
         <div id="codeOut"></div></div>
       <div id="adminBody"></div>
     </div>
+    <div id="helpPane" class="hidden"></div>
   </section>
 </main>
+<footer class="foot">Smart Parking System · ESP32 sensors · Firebase · Vercel</footer>
 <div id="toasts" aria-live="polite"></div>
 
 <script type="module">
@@ -306,6 +351,8 @@ function show(view) {
   $("who").classList.toggle("hidden", view === "authView" || view === "loadingView");
   $("sys").classList.toggle("hidden", view !== "appView");
   $("menuBtn").classList.toggle("hidden", view !== "appView");
+  $("welcome").classList.toggle("hidden", view !== "authView");
+  $("landing").classList.toggle("hidden", view !== "authView");
   if (view !== "appView") closeMenu();
 }
 
@@ -431,10 +478,11 @@ onAuthStateChanged(auth, route);
 function setTab(t) {
   tab = t;
   document.querySelectorAll("[data-nav]").forEach(b => b.classList.toggle("on", b.dataset.nav === t));
-  $("pageTitle").textContent = { spaces: "Spaces", history: "My history", admin: "Admin" }[t];
+  $("pageTitle").textContent = { spaces: "Spaces", history: "My history", admin: "Admin", help: "Help" }[t];
   $("spacesPane").classList.toggle("hidden", t !== "spaces");
   $("historyPane").classList.toggle("hidden", t !== "history");
   $("adminPane").classList.toggle("hidden", t !== "admin");
+  $("helpPane").classList.toggle("hidden", t !== "help");
   render();
 }
 // ---------- menu ----------
@@ -618,7 +666,7 @@ function renderSpaces() {
      <div class="chip"><b style="color:var(--booked)">${count("booked")}</b><small>Booked</small></div>
      <div class="chip"><b style="color:var(--occ)">${count("occupied")}</b><small>Occupied</small></div>`;
   $("map").innerHTML = BAYS.map(id => { const st = (bayData[id] && bayData[id].status) || "unknown";
-    return `<div class="slot ${esc(st)}">🚗 ${LABEL[id]}<small>${esc(st)}</small></div>`; }).join("");
+    return `<div class="slot ${esc(st)}"><span class="car">${st === "free" ? "🅿️" : st === "booked" ? "⏳" : "🚗"}</span>${LABEL[id]}<small>${esc(st)}</small></div>`; }).join("");
   $("bays").innerHTML = BAYS.map(bayCard).join("");
 }
 
@@ -703,6 +751,7 @@ function paintSys() {
   const on = ts.some(t => now - t <= 45);
   $("sys").querySelector(".dot").className = "dot " + (ts.length ? (on ? "on" : "off") : "");
   $("sysTxt").textContent = !ts.length ? "No device data" : on ? "System online" : "System offline";
+  $("updated").textContent = ts.length ? "Updated " + (now - Math.max(...ts)) + "s ago" : "";
 }
 
 function render() {
@@ -710,7 +759,7 @@ function render() {
   paintSys();
   if (tab === "spaces") renderSpaces();
   else if (tab === "history") renderHistory();
-  else renderAdmin();
+  else if (tab === "admin") renderAdmin();
 }
 
 // Update only the countdown numbers each second, so buttons and dropdowns are never disturbed
@@ -805,6 +854,31 @@ async function confirmArrival() {
 }
 $("codeBtn").onclick = checkCode;
 $("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") checkCode(); });
+
+// ---------- information sections (landing page and Help page) ----------
+const STEPS = [
+  ["Create your account", "Sign up and confirm your email address."],
+  ["Pick a free space", "Choose how long you need, from 15 minutes to 2 hours."],
+  ["Park and show your code", "Use your 6-digit booking code at the entrance."]
+];
+const FAQ = [
+  ["How long can I book a space?", "From 15 minutes up to 2 hours. You can add 15 more minutes at any time from your booking card."],
+  ["What if I arrive late?", "Your space is held until your booking time ends. After that it opens up for the next driver."],
+  ["How does the system know my car is parked?", "Ultrasonic and infrared sensors watch each space. A blue light means you are parked correctly. A red light means the car is crooked, or something is blocking the back, and a buzzer sounds."],
+  ["What is the booking code?", "A 6-digit code shown on your booking. Show it at the entrance so the attendant can confirm your arrival."],
+  ["Can I cancel a booking?", "Yes. Tap Cancel my booking, then tap again to confirm. The space opens up straight away."],
+  ["I forgot my password.", "On the login page, type your email and tap Forgot password. We will email you a reset link."],
+  ["The page says the system is offline.", "The parking device has lost its internet. Booking pauses and starts again by itself. The sensors and lights keep working meanwhile."]
+];
+function infoHtml() {
+  return `<div class="section"><h2>How it works</h2><div class="steps">${STEPS.map(([t, d], i) =>
+      `<div class="step"><span class="n">${i + 1}</span><div><b>${t}</b><small>${d}</small></div></div>`).join("")}</div></div>
+    <div class="section"><h2>Frequently asked questions</h2>${FAQ.map(([q, a]) =>
+      `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>
+    <div class="section"><h2>About this system</h2><div class="card"><p class="sub" style="margin:0">Smart Parking is a student project. ESP32 controllers read ultrasonic and infrared sensors in each space, Firebase keeps the data live, and this web app lets drivers book. Need help on site? Ask the parking attendant.</p></div></div>`;
+}
+$("landing").innerHTML = infoHtml();
+$("helpPane").innerHTML = infoHtml();
 
 setMode("login");
 </script>
