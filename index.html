@@ -175,6 +175,9 @@
   summary { cursor:pointer; padding:12px 0; font-weight:600; min-height:44px; }
   details p { margin:0 0 12px; color:var(--muted); font-size:.92rem; }
   @media (min-width:900px) { .steps { grid-template-columns:repeat(3,1fr); } }
+  body.in-app .hero { padding-bottom:22px; }
+  body.in-app main { margin-top:18px; }
+  .verify-tip { margin:0 0 14px; background:rgba(217,119,6,.14); color:var(--booked); padding:10px 12px; border-radius:10px; font-size:.85rem; text-align:left; }
   .hidden { display:none !important; }
   @media (prefers-reduced-motion: reduce) { .spinner { animation:none; } .bar i { transition:none; } }
 </style>
@@ -253,7 +256,8 @@
   <section id="verifyView" class="card center hidden">
     <div class="icon-big">📧</div>
     <h2>Verify your email</h2>
-    <p class="sub">We sent a link to <b id="verEmail"></b>. Open it, then come back here. Check your spam folder if you can't see it.</p>
+    <p class="sub">We sent a link to <b id="verEmail"></b>. Open it, then come back here.</p>
+    <div class="verify-tip">📬 The email often lands in <b>Spam</b> or <b>Junk</b>. Open it there and tap <b>Not spam</b>. It comes from noreply@smart-parking-system-99643.firebaseapp.com.</div>
     <button type="button" id="verDone" class="primary">I've verified my email</button>
     <button type="button" id="verResend" class="ghost">Resend email</button>
     <button type="button" id="verOut" class="ghost">Use a different email</button>
@@ -350,6 +354,7 @@ function show(view) {
   ["loadingView", "authView", "verifyView", "appView"].forEach(v => $(v).classList.toggle("hidden", v !== view));
   $("who").classList.toggle("hidden", view === "authView" || view === "loadingView");
   $("sys").classList.toggle("hidden", view !== "appView");
+  document.body.classList.toggle("in-app", view === "appView");
   $("menuBtn").classList.toggle("hidden", view !== "appView");
   $("welcome").classList.toggle("hidden", view !== "authView");
   $("landing").classList.toggle("hidden", view !== "authView");
@@ -411,7 +416,7 @@ $("authForm").addEventListener("submit", async e => {
       setWho(cred.user);
       await sendEmailVerification(cred.user);
       resendLock = Date.now() + 60000;
-      toast("Verification email sent", "ok");
+      toast("Verification email sent. Check your Spam folder too.", "ok");
     } else {
       await signInWithEmailAndPassword(auth, email, pw);
     }
