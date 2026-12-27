@@ -878,9 +878,9 @@ const FAQ = [
 function infoHtml() {
   return `<div class="section"><h2>How it works</h2><div class="steps">${STEPS.map(([t, d], i) =>
       `<div class="step"><span class="n">${i + 1}</span><div><b>${t}</b><small>${d}</small></div></div>`).join("")}</div></div>
+    <div class="section"><h2>About this system</h2><div class="card"><p class="sub" style="margin:0">Smart Parking is a student project. ESP32 controllers read ultrasonic and infrared sensors in each space, Firebase keeps the data live, and this web app lets drivers book. Need help on site? Ask the parking attendant.</p></div></div>
     <div class="section"><h2>Frequently asked questions</h2>${FAQ.map(([q, a]) =>
-      `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>
-    <div class="section"><h2>About this system</h2><div class="card"><p class="sub" style="margin:0">Smart Parking is a student project. ESP32 controllers read ultrasonic and infrared sensors in each space, Firebase keeps the data live, and this web app lets drivers book. Need help on site? Ask the parking attendant.</p></div></div>`;
+      `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</div>`;
 }
 $("landing").innerHTML = infoHtml();
 $("helpPane").innerHTML = infoHtml();
