@@ -175,6 +175,7 @@
   summary { cursor:pointer; padding:12px 0; font-weight:600; min-height:44px; }
   details p { margin:0 0 12px; color:var(--muted); font-size:.92rem; }
   @media (min-width:900px) { .steps { grid-template-columns:repeat(3,1fr); } }
+  .good { margin-top:10px; background:rgba(22,163,74,.12); color:var(--free); padding:10px 12px; border-radius:10px; font-size:.88rem; font-weight:600; }
   body.in-app .hero { padding-bottom:22px; }
   body.in-app main { margin-top:18px; }
   .verify-tip { margin:0 0 14px; background:rgba(217,119,6,.14); color:var(--booked); padding:10px 12px; border-radius:10px; font-size:.85rem; text-align:left; }
@@ -613,6 +614,18 @@ function fmt(sec) {
   return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
 }
 
+function guide(b) {
+  if (b.sensorState === "PARKED OK") return { cls: "good", text: "✔ Parked correctly. The blue light is on." };
+  if (b.sensorState === "MISALIGNED") {
+    const how = b.left && !b.right ? "You are too close to the left side. Move a little to the right."
+              : b.right && !b.left ? "You are too close to the right side. Move a little to the left."
+              : "Straighten your car in the space.";
+    return { cls: "warn", text: "⚠️ Your car is crooked. " + how + " The red light is on." };
+  }
+  if (b.sensorState === "OBSTACLE") return { cls: "warn", text: "⚠️ Too close to the back wall, or something is in the way. Move back a little. The red light and buzzer are on." };
+  return null;
+}
+
 function bayCard(id) {
   const b = bayData[id], uid = auth.currentUser.uid, now = nowSec();
   if (!b || !b.status)
@@ -625,6 +638,7 @@ function bayCard(id) {
   let body = `<div class="meta"><span>📡 ${esc(b.sensorState || "-")}</span><span>📏 ${esc(b.distance ?? "-")} cm</span></div>`;
 
   if (stale) body += `<div class="warn">⚠️ The parking device is not responding. Booking is paused.</div>`;
+  else { const g = guide(b); if (g) body += `<div class="${g.cls}">${g.text}</div>`; }
 
   if (active) {
     const total = Math.max(1, b.bookedUntil - (b.bookedAt || b.bookedUntil - 3600));
